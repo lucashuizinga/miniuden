@@ -14,6 +14,9 @@
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <filter id="twilight" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values=".32 .09 .02 0 .022  .10 .36 .15 0 .028  .10 .33 .43 0 .047  0 0 0 1 0"/>
+    </filter>
     <symbol id="i-logo" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1 23 7v3l-11 6L1 10V7Zm-4 9 4 2.2 4-2.2-4-2.2ZM1 13l11 6 11-6v4l-11 6L1 17Z"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.1"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
@@ -54,15 +57,17 @@
           <span class="event-label"><span></span> Startpunt Moosdag</span>
         </div>
         <div class="venue-copy">
-          <h1>MuzeRijk</h1>
+          <button class="venue-go" id="venue-go" aria-label="Bekijk MuzeRijk">MuzeRijk<span><svg class="icon"><use href="#i-up"/></svg></span></button>
           <p class="address"><svg class="icon"><use href="#i-pin"/></svg>Klarinetstraat 4 · Bitswijk</p>
-          <p class="venue-intro">Het buurthuis van de Bitswijk. Schuif aan voor koffie, een daghap of een praatje.</p>
-          <button class="venue-go" id="venue-go">Bekijk MuzeRijk<svg class="icon"><use href="#i-up"/></svg></button>
         </div>
       </section>
 
-      <section class="discovery" aria-labelledby="discovery-title">
-        <div class="section-head"><h2 id="discovery-title">Ontdek Uden</h2><button id="start-tour">Rondleiding <svg class="icon"><use href="#i-arrow"/></svg></button></div>
+      <nav class="discover-nav" aria-label="Ontdek Uden">
+        <button id="start-tour"><svg class="icon"><use href="#i-path"/></svg>Rondleiding</button>
+        <button id="toggle-places" aria-controls="discovery" aria-expanded="false"><svg class="icon"><use href="#i-list"/></svg>Plekken</button>
+      </nav>
+      <section class="discovery" id="discovery" aria-labelledby="discovery-title" hidden>
+        <h2 id="discovery-title" class="visually-hidden">Plekken in Uden</h2>
         <ul class="places" id="places"></ul>
       </section>
     </div>
@@ -70,9 +75,17 @@
   </aside>
 
   <main id="stage" class="stage" aria-label="Interactieve isometrische kaart van Uden" tabindex="0">
-    <canvas id="terrain" aria-hidden="true"></canvas>
-    <canvas id="traffic" aria-hidden="true"></canvas>
-    <div id="markers" class="markers" aria-label="Plekken op de kaart"></div>
+    <div id="world" class="world">
+      <div id="map-plane" class="map-plane">
+        <canvas id="terrain" aria-hidden="true"></canvas>
+        <canvas id="traffic" aria-hidden="true"></canvas>
+      </div>
+      <canvas id="turn-preview" hidden aria-hidden="true"></canvas>
+      <div class="depth top-depth" aria-hidden="true"><i></i><i></i></div>
+      <div class="depth bottom-depth" aria-hidden="true"><i></i><i></i></div>
+      <div class="map-light" aria-hidden="true"></div>
+      <div id="markers" class="markers" aria-label="Plekken op de kaart"></div>
+    </div>
 
     <header class="map-bar">
       <button class="map-control mobile-menu" id="mobile-menu" title="Toon plekken" aria-label="Toon plekken" aria-expanded="false"><svg class="icon"><use href="#i-list"/></svg></button>

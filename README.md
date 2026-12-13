@@ -2,7 +2,7 @@
 
 [Open the isometric pixel-art map](https://lucashuizinga.github.io/miniuden/) · [Open MuzeRijk for Moosdag](https://lucashuizinga.github.io/miniuden/#muzerijk)
 
-A 2.5 × 3 km map of Uden, starting at Buurthuis MuzeRijk in the Bitswijk. Drag or use the arrow keys to move around, scroll to zoom, and use the compass to turn the map. The viewer has landmark stories, a guided tour, street search, path overlays, simulated traffic and an evening mode.
+A 2.5 × 3 km map of Uden, starting at Buurthuis MuzeRijk in the Bitswijk. Drag or use the arrow keys to move around, scroll to zoom, and use the compass to turn the map. The viewer uses tilt-shift focus, subtle pointer-driven depth and an animated quarter turn. It follows the device's reduced-motion preference. The map includes landmark stories, a guided tour, street search, path overlays, simulated traffic and an evening mode.
 
 ## Build and preview
 

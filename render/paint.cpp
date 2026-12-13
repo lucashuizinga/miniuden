@@ -13,6 +13,33 @@ struct Pixel { uint8_t r, g, b; };
 struct Triangle { Point a, b, c; Pixel color; uint8_t material; };
 static_assert(sizeof(Triangle) == 40 && sizeof(Pixel) == 3);
 
+uint8_t channel(float value) {
+    return static_cast<uint8_t>(std::clamp(value, 0.f, 255.f));
+}
+
+Pixel add(Pixel color, float r, float g, float b) {
+    return {channel(color.r+r), channel(color.g+g), channel(color.b+b)};
+}
+
+float repeat(float value, float period) {
+    return value - std::floor(value/period)*period;
+}
+
+Pixel facade(Pixel color, float along, float height, uint8_t material) {
+    const bool venue = material == 6;
+    const float bay = repeat(along, venue ? 4.1f : 2.85f);
+    const float floor = repeat(height, venue ? 3.2f : 2.85f);
+    const float windowEnd = venue ? 3.f : 1.65f;
+    if (bay > .64f && bay < windowEnd && floor > .62f && floor < 1.67f) {
+        return {channel(color.r*.40f+5), channel(color.g*.55f+13), channel(color.b*.60f+22)};
+    }
+    if (bay > .49f && bay < windowEnd+.12f && floor > .42f && floor < .63f) {
+        return add(color, 15, 15, 11);
+    }
+    if (floor < .18f) return add(color, -11, -9, -6);
+    return color;
+}
+
 struct Projection {
     int width, height, worldWidth, worldHeight;
     float scale, directionX, directionY;
@@ -81,20 +108,11 @@ struct Raster {
                     const auto sx = std::clamp(static_cast<int>(mx), 0, view.worldWidth-1);
                     const auto sy = std::clamp(view.worldHeight-1-static_cast<int>(my), 0, view.worldHeight-1);
                     image[i] = texture[sy*view.worldWidth+sx];
-                } else if (kind == 3) {
+                } else if (kind == 3 || kind == 6) {
                     const float wallX = slope > 0.f
                         ? wa.x + u*(wb.x-wa.x) + v*(wc.x-wa.x)
                         : wa.y + u*(wb.y-wa.y) + v*(wc.y-wa.y);
-                    const float wallZ = wa.z + u*wz1 + v*wz2;
-                    const float bay = wallX - std::floor(wallX/2.95f)*2.95f;
-                    const float floor = wallZ - std::floor(wallZ/2.85f)*2.85f;
-                    if (bay > .67f && bay < 1.81f && floor > .54f && floor < 1.74f) {
-                        image[i] = {static_cast<uint8_t>(color.r*.55f),
-                                    static_cast<uint8_t>(color.g*.62f),
-                                    static_cast<uint8_t>(color.b*.71f)};
-                    } else {
-                        image[i] = color;
-                    }
+                    image[i] = facade(color, wallX, wa.z + u*wz1 + v*wz2, kind);
                 } else if (kind == 5 && !venue.empty()) {
                     const float mx = wa.x + u*(wb.x-wa.x) + v*(wc.x-wa.x);
                     const float my = wa.y + u*(wb.y-wa.y) + v*(wc.y-wa.y);
@@ -103,11 +121,14 @@ struct Raster {
                                               0, venueHeight-1);
                     const Pixel sample = venue[sy*venueWidth+sx];
                     const int light = (sample.r + sample.g + sample.b)/3;
-                    const int contrast = std::clamp((light-125)/8*8, -39, 68);
-                    const auto channel = [&](int base) -> uint8_t {
-                        return static_cast<uint8_t>(std::clamp(base+contrast, 0, 255));
-                    };
-                    image[i] = {channel(color.r-5), channel(color.g-1), channel(color.b+5)};
+                    const int contrast = std::clamp((light-126)/11*9, -33, 75);
+                    image[i] = add(color, contrast-4, contrast+3, contrast+12);
+                } else if (kind == 7) {
+                    const float mx = wa.x + u*(wb.x-wa.x) + v*(wc.x-wa.x);
+                    const float my = wa.y + u*(wb.y-wa.y) + v*(wc.y-wa.y);
+                    const float row = repeat(mx*.71f + my*.71f, 1.1f);
+                    const float tile = row < .28f ? -6.f : 3.f;
+                    image[i] = add(color, tile, tile, tile);
                 } else {
                     image[i] = color;
                 }
@@ -120,8 +141,14 @@ struct Raster {
             for (int x = 1; x < view.width-1; ++x) {
                 const auto i = y*view.width+x;
                 const auto material = materials[i];
-                if (material < 2) continue;
                 const float z = depth[i];
+                if (material == 1) {
+                    if (materials[i-view.width] > 1 && depth[i-view.width] > z+1.25f) {
+                        image[i] = add(image[i], -15, -12, -9);
+                    }
+                    continue;
+                }
+                if (material == 0) continue;
                 const float edge = std::max({z-depth[i-1], z-depth[i+1],
                                              z-depth[i-view.width], z-depth[i+view.width]});
                 if (edge < 1.45f) continue;

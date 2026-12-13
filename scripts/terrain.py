@@ -9,22 +9,24 @@ from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from scipy import ndimage as ndi
 
-from config import BUILD, HEIGHT, RAW, WIDTH, XMIN, YMAX
+from config import HEIGHT, RAW, WIDTH, XMIN, YMAX
 from fetch import BGT_LAYERS, raster_windows
 
 PALETTE = [
-    (164, 170, 119),  # default grass
-    (145, 164, 101),  # grass
-    (137, 151, 87),   # woodlands
-    (190, 169, 110),  # ploughed field
-    (211, 192, 154),  # sand / gravel
-    (186, 168, 139),  # yard
-    (150, 146, 132),  # asphalt
-    (201, 188, 162),  # paving
-    (185, 132, 108),  # red cycle paths
-    (94, 148, 151),   # water
-    (119, 158, 95),   # sports grass
-    (168, 170, 151),  # transport island
+    (141, 177, 108),  # ground beyond the BGT surfaces
+    (123, 173, 92),   # grass
+    (86, 136, 88),    # woodlands
+    (194, 160, 103),  # ploughed field
+    (211, 186, 143),  # sand / gravel
+    (175, 156, 140),  # yard
+    (120, 132, 135),  # asphalt
+    (194, 181, 159),  # paving
+    (187, 111, 92),   # red cycle paths
+    (59, 143, 166),   # water
+    (97, 156, 104),   # sports grass
+    (155, 162, 146),  # transport island
+    (171, 130, 113),  # brick pavers
+    (111, 158, 101),  # private gardens visible in the aerial
 ]
 
 
@@ -40,6 +42,8 @@ def colour(layer, p):
         return 7
     if "fietspad" in use:
         return 8
+    if "gebakken klinkers" in material:
+        return 12
     if any(word in use for word in ("voetpad", "inrit", "parkeren", "woonerf", "voetgangers")):
         return 7
     if "berm" in use or "groen" in surface:
@@ -108,29 +112,38 @@ def surface_map(osm):
                      fill=0, dtype=np.uint8)
 
 
-def write_ground(aerial, dtm, chm, types):
+def write_ground(aerial, dtm, chm, types, output):
     yy, xx = np.ogrid[:HEIGHT, :WIDTH]
-    variation = np.random.default_rng(42).integers(-4, 5, size=types.shape, dtype=np.int16)
-    light = cv2.GaussianBlur(cv2.cvtColor(aerial, cv2.COLOR_RGB2GRAY), (0, 0), 3)
-    tone = np.clip((light.astype(np.int16)-110)//8, -9, 14)
+    photo = cv2.GaussianBlur(aerial, (0, 0), 1.25).astype(np.int16)
+    green = photo[:, :, 1] - photo[:, :, 0]
+    gardens = ((types == 5) | (types == 4)) & (green > 5) & (photo[:, :, 1]-photo[:, :, 2] > 9)
+    types[gardens] = 13
+    light = cv2.cvtColor(photo.astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.int16)
+    tone = np.clip((light-111)//13, -7, 9)
+    variation = np.random.default_rng(42).integers(-2, 3, size=types.shape, dtype=np.int16)
+    lawn = np.isin(types, [0, 1, 2, 10, 13])
+    tone[lawn] += np.clip(green[lawn]//3, -2, 8)
     tone[types == 3] += np.where(((xx + yy//5) % 8)[types == 3] < 2, -11, 3)
-    tone[types == 7] -= np.where(((xx % 5 == 0) | (yy % 5 == 0))[types == 7], 4, 0)
+    paved = (types == 7) | (types == 12)
+    tone[paved] -= np.where(((xx % 5 == 0) | (yy % 5 == 0))[paved], 6, 0)
+    asphalt = types == 6
+    street_core = cv2.erode(asphalt.astype(np.uint8), np.ones((3, 3), dtype=np.uint8))
+    tone[asphalt & (street_core == 0)] += 8
     water = types == 9
     bank_dist = cv2.distanceTransform(water.astype(np.uint8), cv2.DIST_L2, 3)
-    tone[water] = np.where(bank_dist[water] < 1.5, -17, 0)
-    tone += np.where(water & (yy % 7 == 0) & ((xx + yy*19) % 29 < 8), 13, 0).astype(np.int16)
+    tone[water] = np.where(bank_dist[water] < 1.5, -24, 0)
+    tone += np.where(water & (yy % 7 == 0) & ((xx + yy*19) % 29 < 8), 20, 0).astype(np.int16)
 
     # Project the measured surface away from the afternoon sun onto the terrain.
     surface = dtm + np.minimum(chm, 45)
     shadow = np.zeros(types.shape, dtype=bool)
-    for distance in range(2, 34, 2):
+    for distance in range(1, 41):
         sx, sy = distance, round(-distance * .66)
         target = np.s_[:HEIGHT+sy, sx:]
         source = np.s_[-sy:, :WIDTH-sx]
-        shadow[target] |= surface[source] > dtm[target] + distance*.74 + .9
-    shade = np.where(shadow, -25, 0).astype(np.int16)
+        shadow[target] |= surface[source] > dtm[target] + distance*.70 + 1.2
     rgb = np.asarray(PALETTE, dtype=np.int16)[types]
-    rgb += (tone + variation + shade)[:, :, None]
-    rgb[:, :, 2] += np.where(shadow, 7, 0).astype(np.int16)
-    np.clip(rgb, 0, 255).astype(np.uint8).tofile(BUILD / "ground.rgb")
-    dtm.astype("<f4").tofile(BUILD / "terrain.f32")
+    rgb += (tone + variation)[:, :, None]
+    rgb[shadow] = rgb[shadow] * [.70, .77, .87] + [4, 7, 9]
+    np.clip(rgb, 0, 255).astype(np.uint8).tofile(output / "ground.rgb")
+    dtm.astype("<f4").tofile(output / "terrain.f32")

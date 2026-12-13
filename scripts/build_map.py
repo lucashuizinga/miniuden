@@ -6,6 +6,9 @@ import math
 import os
 import shutil
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import numpy as np
 from PIL import Image
@@ -27,7 +30,7 @@ def json_out(path, content):
     path.write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")))
 
 
-def osm_ways():
+def osm_ways(destination):
     source = {}
     for path in sorted((RAW / "osm").glob("*.json")):
         for way in json.loads(path.read_bytes()):
@@ -43,7 +46,7 @@ def osm_ways():
         ],
     }
     data = json.dumps(collection, separators=(",", ":"), ensure_ascii=False).encode()
-    (SITE / "openstreetmap-uden.geojson.gz").write_bytes(gzip.compress(data, mtime=0))
+    (destination / "openstreetmap-uden.geojson.gz").write_bytes(gzip.compress(data, mtime=0))
     forward = Transformer.from_crs("EPSG:4326", CRS, always_xy=True)
     ways = []
     for way in source.values():
@@ -177,16 +180,22 @@ def web_tiles(image, mask, directory):
     return sizes
 
 
-def build(scale, views):
-    BUILD.mkdir(parents=True, exist_ok=True)
-    SITE.mkdir(parents=True, exist_ok=True)
+def compose(scale, views, destination, work):
+    destination.mkdir()
+    release = uuid4().hex[:12]
     for path in (ROOT / "viewer").iterdir():
         if path.is_file():
-            shutil.copyfile(path, SITE / path.name)
-    ways = osm_ways()
+            shutil.copyfile(path, destination / path.name)
+    page = destination / "index.html"
+    html = page.read_text()
+    for asset in ("style.css", "map.js", "muzerijk.webp", "icon.svg"):
+        html = html.replace(f'\"{asset}\"', f'\"{asset}?v={release}\"')
+    page.write_text(html)
+
+    ways = osm_ways(destination)
     aerial, dtm, chm = load()
     types = surface_map(ways)
-    write_ground(aerial, dtm, chm, types)
+    write_ground(aerial, dtm, chm, types, work)
     # Keep the solar panels and light wells visible on the demo venue's large roof.
     roof_box = (170800, 409080, 170920, 409190)
     for left, bottom, right, top in raster_windows():
@@ -194,27 +203,24 @@ def build(scale, views):
             with Image.open(RAW / f"aerial/{left}_{bottom}.jpg") as aerial_tile:
                 l, b, r, t = roof_box
                 crop = aerial_tile.crop(((l-left)*2, (top-t)*2, (r-left)*2, (top-b)*2))
-                (BUILD / "venue.rgb").write_bytes(crop.convert("RGB").tobytes())
+                (work / "venue.rgb").write_bytes(crop.convert("RGB").tobytes())
             break
-    else:
-        (BUILD / "venue.rgb").unlink(missing_ok=True)
-    with (BUILD / "objects.bin").open("wb") as file:
+    with (work / "objects.bin").open("wb") as file:
         buildings, footprint = footprints_and_buildings(file, aerial, dtm, chm)
         tree_count = trees(file, dtm, chm, footprint, types, aerial)
     landmarks = places_for_map(ways, buildings, dtm)
     roads, paths = road_tracks(ways)
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O3",
-                    str(ROOT / "render/paint.cpp"), "-o", str(BUILD / "paint")], check=True)
+                    str(ROOT / "render/paint.cpp"), "-o", str(work / "paint")], check=True)
 
     layers = {}
     Image.MAX_IMAGE_PIXELS = None
     home = next(place for place in landmarks if place["id"] == HOME)
-    map_directory = SITE / "maps"
-    if map_directory.exists():
-        shutil.rmtree(map_directory)
+    tile_root = f"maps/{release}"
+    map_directory = destination / tile_root
     for look in views:
-        prefix = BUILD / f"view-{look}"
-        subprocess.run([str(BUILD / "paint"), str(BUILD), str(prefix), str(WIDTH), str(HEIGHT),
+        prefix = work / f"view-{look}"
+        subprocess.run([str(work / "paint"), str(work), str(prefix), str(WIDTH), str(HEIGHT),
                         str(scale), str(look), str(roof_box[0]-XMIN), str(roof_box[1]-YMIN)], check=True)
         image = Image.open(prefix.with_suffix(".ppm"))
         mask = Image.open(prefix.with_suffix(".pgm"))
@@ -226,10 +232,10 @@ def build(scale, views):
             crop = (round(px-75*scale), round(py-48*scale),
                     round(px+75*scale), round(py+47*scale))
             image.crop(crop).resize((600,380), Image.Resampling.NEAREST).save(
-                SITE / "muzerijk.webp", quality=93)
+                destination / "muzerijk.webp", quality=93)
             social = image.crop((round(px-245*scale), round(py-123*scale),
                                  round(px+245*scale), round(py+123*scale)))
-            social.resize((1200, 604)).convert("RGB").save(SITE / "overview.jpg", quality=89)
+            social.resize((1200, 604)).convert("RGB").save(destination / "overview.jpg", quality=89)
         layers[look] = {"size": image.size, "levels": sizes}
         image.close()
         mask.close()
@@ -253,13 +259,32 @@ def build(scale, views):
     streets = dict((entry[0], entry[1:]) for entry in street_parts)
     labels = [[name, *values[:3]] for name, values in sorted(streets.items())]
     stats = {"buildings": len(buildings), "trees": tree_count, "osmWays": len(ways)}
-    json_out(SITE / "map.json", {"bounds": BOUNDS, "scale": scale, "tile": TILE, "views": views,
-                                "layers": layers, "home": HOME, "places": landmarks,
-                                "tour": TOUR, "streets": labels, "stats": stats})
-    json_out(SITE / "paths.json", [[name, kind, [[round(x,2), round(y,2),
-                                               round(local_height(dtm,x,y),2)] for x,y in pts]]
-                                   for name,kind,pts in paths if kind >= 2])
-    (SITE / ".nojekyll").touch()
+    json_out(destination / "map.json", {"bounds": BOUNDS, "scale": scale, "tile": TILE,
+                                       "tileRoot": tile_root, "views": views, "layers": layers,
+                                       "home": HOME, "places": landmarks, "tour": TOUR,
+                                       "streets": labels, "stats": stats})
+    json_out(destination / "paths.json", [
+        [name, kind, [[round(x,2), round(y,2), round(local_height(dtm,x,y),2)] for x,y in pts]]
+        for name,kind,pts in paths if kind >= 2
+    ])
+    (destination / ".nojekyll").touch()
+
+
+def build(scale, views):
+    BUILD.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="render-", dir=BUILD) as directory:
+        work = Path(directory)
+        destination = work / "site"
+        previous = work / "previous"
+        compose(scale, views, destination, work)
+        if SITE.exists():
+            SITE.rename(previous)
+        try:
+            destination.rename(SITE)
+        except BaseException:
+            if previous.exists() and not SITE.exists():
+                previous.rename(SITE)
+            raise
     print(f"Ready at {SITE}", flush=True)
 
 
