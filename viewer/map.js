@@ -569,8 +569,9 @@ function controls() {
   for (const id of ["sources","map-sources"]) bind(id,()=>$("credits").showModal());
   bind("share",async()=>{
     const url = new URL(location.href);
-    if (!selection) {
+    if ($("selected-card").hidden) {
       const [x,y] = unproject(camera.x,camera.y);
+      url.hash = "";
       url.searchParams.set("rd",`${x.toFixed(2)},${y.toFixed(2)},18`);
       url.searchParams.set("zoom",camera.zoom.toFixed(3));
     }

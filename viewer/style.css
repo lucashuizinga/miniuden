@@ -66,7 +66,7 @@ h1,h2,p{margin:0}
 .marker.home:before{border-width:5px;border-top-width:8px;border-top-color:#e8dcfa;opacity:1}
 .marker.home:after{top:calc(100% + 14px);background:#eee3fc;border-color:#55406b}
 .marker.home .icon{color:var(--lime);width:17px;height:17px}
-.map-bar{position:absolute;top:18px;left:20px;right:20px;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.map-bar{position:absolute;z-index:4;top:18px;left:20px;right:20px;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
 .map-bar>*{pointer-events:auto}
 .search-wrap{width:min(310px,50%)}
 .search{display:flex;align-items:center;gap:9px;padding:0 10px 0 12px;height:43px;background:var(--pale);border:1px solid #d5dacd;border-radius:8px;box-shadow:var(--shadow);color:#546358}
