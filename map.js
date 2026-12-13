@@ -318,6 +318,11 @@ function updateURL() {
   history.replaceState(null,"",url);
 }
 
+function storyOffset(zoom, visible) {
+  const narrow = matchMedia("(max-width: 680px)").matches;
+  return [visible && !narrow ? 88/zoom : 0, (visible && narrow ? 46 : 10)/zoom];
+}
+
 function move(x,y,zoom,animate = true) {
   const token = ++moving;
   const initial = {...camera};
@@ -362,8 +367,8 @@ function focusPlace(place, {story=true, fly=true, write=true} = {}) {
   const [x,y] = project(...place.xyz);
   const zoom = place.id === map.home ? Math.min(1.09,viewportWidth/790+.22)
     : Math.max(.62,Math.min(1.05,viewportWidth/780));
-  const offset = story && viewportWidth > 680 ? 88/zoom : 0;
-  move(x-offset,y-10/zoom,zoom,fly);
+  const [offsetX,offsetY] = storyOffset(zoom,story);
+  move(x-offsetX,y-offsetY,zoom,fly);
   for (const row of $("places").querySelectorAll("button")) {
     row.setAttribute("aria-current",String(row.dataset.place === place.id));
   }
@@ -399,9 +404,9 @@ function changeView() {
   azimuth = map.views[(index+1)%map.views.length];
   if (selection) {
     const [x,y] = project(...selection.xyz);
-    const offset = !$("selected-card").hidden && viewportWidth > 680 ? 88/camera.zoom : 0;
-    camera.x = x-offset;
-    camera.y = y-10/camera.zoom;
+    const [offsetX,offsetY] = storyOffset(camera.zoom,!$("selected-card").hidden);
+    camera.x = x-offsetX;
+    camera.y = y-offsetY;
   } else [camera.x,camera.y] = project(...centre);
   heading();
   obtainTraffic(azimuth);
@@ -569,8 +574,9 @@ function controls() {
   for (const id of ["sources","map-sources"]) bind(id,()=>$("credits").showModal());
   bind("share",async()=>{
     const url = new URL(location.href);
-    if (!selection) {
+    if ($("selected-card").hidden) {
       const [x,y] = unproject(camera.x,camera.y);
+      url.hash = "";
       url.searchParams.set("rd",`${x.toFixed(2)},${y.toFixed(2)},18`);
       url.searchParams.set("zoom",camera.zoom.toFixed(3));
     }
