@@ -1,0 +1,9 @@
+numpy
+scipy
+rasterio
+Pillow
+shapely
+pyproj
+opencv-python-headless
+mapbox-earcut
+pyogrio

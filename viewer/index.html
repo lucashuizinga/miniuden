@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#183128">
+  <meta property="og:title" content="Mini Uden">
+  <meta property="og:description" content="Een isometrische pixelkaart van Uden. Begin je ontdekkingstocht bij MuzeRijk.">
+  <meta property="og:image" content="https://lucashuizinga.github.io/miniuden/overview.jpg">
+  <title>Mini Uden — Uden in pixels</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="map.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1 23 7v3l-11 6L1 10V7Zm-4 9 4 2.2 4-2.2-4-2.2ZM1 13l11 6 11-6v4l-11 6L1 17Z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.1"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 18 18 6M8 6h10v10"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.8"/><path d="m15 15 4.5 4.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M19.2 8A8 8 0 1 0 20 15M20 3v6h-6"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M9 12h6m-3-3v6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.5A8.2 8.2 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5Z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M7 10H4v10h16V10h-3"/></symbol>
+    <symbol id="i-path" viewBox="0 0 24 24"><circle cx="5" cy="17" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 17h8a2.5 2.5 0 0 0 0-5H9a3 3 0 0 1 0-6h8"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-7 9 7M6 10v10h12V10m-8 10v-6h4v6"/></symbol>
+    <symbol id="i-church" viewBox="0 0 24 24"><path d="M7 12V9l5-4 5 4v3l3 2v6H4v-6zm5-7V2m-2 2h4m-4 16v-4h4v4"/></symbol>
+    <symbol id="i-mill" viewBox="0 0 24 24"><path d="m9 12-2 9h10l-2-9m-3-2L7 5l2-2 5 5m-2 2 5 5 2-2-5-5m-2 2 5-5m-5 5-5 5"/></symbol>
+    <symbol id="i-museum" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5M4 9h16M6 10v8m4-8v8m4-8v8m4-8v8M4 19h16m-17 2h18"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8v8H8z"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17V6l10-2v11M9 9l10-2"/><ellipse cx="6.5" cy="17.5" rx="2.5" ry="2"/><ellipse cx="16.5" cy="15.5" rx="2.5" ry="2"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><path d="M5 21h14M7 20v-9h10v9M12 8c-3 0-3-3 .3-6 2 2 3.2 6-.3 6Z"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 18C2 7 10 5 20 4c0 11-5 15-12 13m-4 4L15 10"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  </svg>
+
+  <aside class="sidebar" id="sidebar" aria-label="Plekken in Uden">
+    <header class="brand">
+      <button id="brand-home" class="wordmark" aria-label="Mini Uden, terug naar MuzeRijk">
+        <svg class="icon"><use href="#i-logo"/></svg><span>mini<span>uden</span><em>.</em></span>
+      </button>
+      <span class="brand-sub">Uden in pixels</span>
+      <button class="icon-button mobile-close" id="mobile-close" title="Sluit plekken" aria-label="Sluit plekken"><svg class="icon"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="side-content" id="side-content">
+      <section class="venue" aria-label="Moosdag bij MuzeRijk">
+        <div class="venue-picture">
+          <img src="muzerijk.webp" alt="MuzeRijk in isometrisch pixel-art, met de zonnepanelen op het dak" width="600" height="380">
+          <span class="event-label"><span></span> Startpunt Moosdag</span>
+        </div>
+        <div class="venue-copy">
+          <h1>MuzeRijk</h1>
+          <p class="address"><svg class="icon"><use href="#i-pin"/></svg>Klarinetstraat 4 · Bitswijk</p>
+          <p class="venue-intro">Het buurthuis van de Bitswijk. Schuif aan voor koffie, een daghap of een praatje.</p>
+          <button class="venue-go" id="venue-go">Bekijk MuzeRijk<svg class="icon"><use href="#i-up"/></svg></button>
+        </div>
+      </section>
+
+      <section class="discovery" aria-labelledby="discovery-title">
+        <div class="section-head"><h2 id="discovery-title">Ontdek Uden</h2><button id="start-tour">Rondleiding <svg class="icon"><use href="#i-arrow"/></svg></button></div>
+        <ul class="places" id="places"></ul>
+      </section>
+    </div>
+    <footer><button id="sources">Over de kaart</button><span>Uden · Noord-Brabant</span></footer>
+  </aside>
+
+  <main id="stage" class="stage" aria-label="Interactieve isometrische kaart van Uden" tabindex="0">
+    <canvas id="terrain" aria-hidden="true"></canvas>
+    <canvas id="traffic" aria-hidden="true"></canvas>
+    <div id="markers" class="markers" aria-label="Plekken op de kaart"></div>
+
+    <header class="map-bar">
+      <button class="map-control mobile-menu" id="mobile-menu" title="Toon plekken" aria-label="Toon plekken" aria-expanded="false"><svg class="icon"><use href="#i-list"/></svg></button>
+      <div class="search-wrap">
+        <label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Zoek een plek of straat" aria-label="Zoek een plek of straat" autocomplete="off"><kbd>/</kbd></label>
+        <ul class="search-results" id="results" aria-label="Zoekresultaten" hidden></ul>
+      </div>
+      <div class="map-actions">
+        <button class="map-control" id="overview" title="Heel Uden" aria-label="Heel Uden"><svg class="icon"><use href="#i-frame"/></svg><span>Overzicht</span></button>
+        <button class="map-control" id="share" title="Deel deze plek" aria-label="Kopieer link naar deze plek"><svg class="icon"><use href="#i-share"/></svg></button>
+      </div>
+    </header>
+    <div class="selected-card" id="selected-card" hidden>
+      <div class="selected-top"><span id="selected-kind"></span><button class="icon-button" id="close-card" aria-label="Sluit verhaal"><svg class="icon"><use href="#i-close"/></svg></button></div>
+      <h2 id="selected-title"></h2>
+      <p class="selected-address" id="selected-address"></p>
+      <p id="selected-story"></p>
+      <a id="selected-source" target="_blank" rel="noopener noreferrer">Meer over deze plek <svg class="icon"><use href="#i-up"/></svg></a>
+      <nav id="tour-controls" class="tour-nav" aria-label="Rondleiding" hidden>
+        <button id="tour-back" aria-label="Vorige stop"><svg class="icon"><use href="#i-back"/></svg></button>
+        <span id="tour-count"></span>
+        <button id="tour-next" aria-label="Volgende stop"><svg class="icon"><use href="#i-arrow"/></svg></button>
+      </nav>
+    </div>
+    <div class="map-tools" aria-label="Kaartbediening">
+      <div class="tool-group">
+        <button id="zoom-in" title="Inzoomen" aria-label="Inzoomen"><svg class="icon"><use href="#i-plus"/></svg></button>
+        <button id="zoom-out" title="Uitzoomen" aria-label="Uitzoomen"><svg class="icon"><use href="#i-minus"/></svg></button>
+      </div>
+      <div class="tool-group">
+        <button id="home" title="Ga naar MuzeRijk" aria-label="Ga naar MuzeRijk"><svg class="icon"><use href="#i-home"/></svg></button>
+        <button id="rotate" title="Draai de kaart" aria-label="Draai de kaart"><svg class="icon"><use href="#i-rotate"/></svg></button>
+        <button id="paths" title="Toon voet- en fietspaden" aria-label="Voet- en fietspaden" aria-pressed="false"><svg class="icon"><use href="#i-path"/></svg></button>
+        <button id="night" title="Avondlicht" aria-label="Avondlicht" aria-pressed="false"><svg class="icon"><use href="#i-moon"/></svg></button>
+      </div>
+    </div>
+    <div class="lower-left">
+      <button class="mini" id="mini" aria-label="Navigeer met de overzichtskaart"><canvas id="mini-canvas" width="168" height="87" aria-hidden="true"></canvas></button>
+      <div class="scale-row"><span id="scale-line"></span><span id="scale-text">50 m</span></div>
+    </div>
+    <button id="compass" class="compass" title="Draai de kaart" aria-label="Draai naar volgende windrichting"><span>N</span><svg viewBox="0 0 30 30" aria-hidden="true"><path class="needle-n" d="m15 3 6 17-6-4-6 4Z"/><path class="needle-s" d="m15 27 3-9-3-2-3 2Z"/></svg></button>
+    <div class="attribution">
+      <a href="https://docs.3dbag.nl/en/copyright/" target="_blank" rel="noopener noreferrer">© 3DBAG by tudelft3d and 3DGI</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+      <button id="map-sources" aria-label="Alle kaartbronnen">Bronnen</button>
+    </div>
+    <div class="toast" id="status" role="status">Kaart wordt geladen…</div>
+  </main>
+
+  <dialog id="credits" aria-labelledby="credits-title">
+    <div class="dialog-header"><h2 id="credits-title">Over de kaart</h2><form method="dialog"><button class="icon-button" aria-label="Sluiten"><svg class="icon"><use href="#i-close"/></svg></button></form></div>
+    <p>Mini Uden is getekend uit open geodata in RD New (EPSG:28992). Hoogtes, kleuren en geometrie zijn verwerkt tot pixel-art. Het verkeer is een animatie.</p>
+    <ul class="credit-list">
+      <li><a href="https://docs.3dbag.nl/en/copyright/">© 3DBAG by tudelft3d and 3DGI</a> · LoD2.2, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+      <li><a href="https://api.pdok.nl/kadaster/bgt/ogc/v1?f=html">Kadaster / PDOK</a> · BGT, CC0 1.0</li>
+      <li><a href="https://www.ahn.nl/dataroom">Actueel Hoogtebestand Nederland</a> · AHN4 DSM/DTM via PDOK, CC0 1.0</li>
+      <li><a href="https://www.beeldmateriaal.nl/dataroom">Beeldmateriaal Nederland</a> · Luchtfoto via PDOK, CC BY 4.0</li>
+      <li><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a> · Wegen, water en paden, ODbL 1.0 · <a href="openstreetmap-uden.geojson.gz" download>Download kaartdata</a></li>
+    </ul>
+    <p>Geïnspireerd door <a href="https://github.com/jankeesvw/isometric-helenaveen">Isometric Helenaveen</a> van Jankees van Woezik.</p>
+  </dialog>
+</body>
+</html>
