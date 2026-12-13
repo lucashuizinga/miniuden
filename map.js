@@ -1,6 +1,9 @@
 const $ = id => document.getElementById(id);
 const svg = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const stage = $("stage");
+const world = $("world");
+const mapPlane = $("map-plane");
+const turnPreview = $("turn-preview");
 const terrain = $("terrain");
 const overlay = $("traffic");
 const terrainContext = terrain.getContext("2d", {alpha:true});
@@ -8,13 +11,25 @@ const context = overlay.getContext("2d", {alpha:true});
 const mini = $("mini-canvas");
 const miniContext = mini.getContext("2d");
 const query = new URLSearchParams(location.search);
+const release = new URL(import.meta.url).searchParams.get("v");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const deterministic = query.get("test") === "1";
+const narrowScreen = matchMedia("(max-width: 760px)");
+const finePointer = matchMedia("(pointer: fine)");
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-const colors = ["#fcf1d1","#c9755c","#668593","#ede4c4","#5d6760","#925551"];
+const colors = ["#ffedcb","#da7956","#6ca9b9","#e1cc95","#76a48c","#aa5241"];
 const pointers = new Map();
 const tileCache = new Map();
 const trafficCache = new Map();
+const MOTION = {
+  focusTime: 540,
+  turnTime: 620,
+  turnAngle: 18,
+  tilt: 1.45,
+  panX: 10,
+  panY: 7,
+  pointerResponse: .14,
+};
 
 let map, azimuth, viewportWidth, viewportHeight, dpr;
 let camera = {x:0,y:0,zoom:1};
@@ -30,6 +45,10 @@ let toastTimer;
 let dragOrigin;
 let minimapRect = [0,0,168,87];
 let ready = false;
+let turning = false;
+let compassAngle = 0;
+let tiltFrame = 0;
+const tilt = { x: 0, y: 0, targetX: 0, targetY: 0 };
 
 const signal = message => {
   const status = $("status");
@@ -94,6 +113,34 @@ function sizeCanvases() {
   schedule();
 }
 
+function easeTilt() {
+  tilt.x += (tilt.targetX-tilt.x)*MOTION.pointerResponse;
+  tilt.y += (tilt.targetY-tilt.y)*MOTION.pointerResponse;
+  world.style.setProperty("--pan-x", `${(-tilt.x*MOTION.panX).toFixed(2)}px`);
+  world.style.setProperty("--pan-y", `${(-tilt.y*MOTION.panY).toFixed(2)}px`);
+  world.style.setProperty("--pitch", `${(-tilt.y*MOTION.tilt).toFixed(2)}deg`);
+  world.style.setProperty("--yaw", `${(tilt.x*MOTION.tilt).toFixed(2)}deg`);
+  const delta = Math.abs(tilt.x-tilt.targetX)+Math.abs(tilt.y-tilt.targetY);
+  tiltFrame = delta > .004 ? requestAnimationFrame(easeTilt) : 0;
+}
+
+function tiltTo(x = 0, y = 0) {
+  if (reducedMotion || deterministic || !finePointer.matches) return;
+  tilt.targetX = x;
+  tilt.targetY = y;
+  if (!tiltFrame) tiltFrame = requestAnimationFrame(easeTilt);
+}
+
+function followPointer(event) {
+  if (event.pointerType !== "mouse" || pointers.size || turning || camera.zoom < fit()*1.25
+    || event.target.closest("button,input,.search-results,.selected-card,.map-bar")) {
+    tiltTo();
+    return;
+  }
+  const rect = stage.getBoundingClientRect();
+  tiltTo((event.clientX-rect.left)/rect.width*2-1, (event.clientY-rect.top)/rect.height*2-1);
+}
+
 function tile(level, x, y, look = azimuth) {
   const id = `${look}/${level}/${x}_${y}`;
   if (!tileCache.has(id)) {
@@ -101,7 +148,7 @@ function tile(level, x, y, look = azimuth) {
     tileCache.set(id, image);
     image.onload = schedule;
     image.onerror = () => signal("Een kaarttegel kon niet worden geladen.");
-    image.src = `maps/${id}.webp`;
+    image.src = `${map.tileRoot || "maps"}/${id}.webp`;
   }
   return tileCache.get(id);
 }
@@ -148,6 +195,8 @@ function paintTiles() {
     ready = true;
     document.documentElement.dataset.mapReady = "true";
     signal("");
+    const next = map.views[(map.views.indexOf(azimuth)+1)%map.views.length];
+    if (next !== azimuth) tile(map.layers[next].levels.length-1,0,0,next);
   }
 }
 
@@ -177,18 +226,19 @@ function paintMini() {
   miniContext.drawImage(preview,left,top,actualW,actualH);
   const [x,y] = plane(0,0);
   const [r,b] = plane(viewportWidth,viewportHeight);
-  miniContext.strokeStyle = "#49305c";
+  miniContext.strokeStyle = "#ffb080";
   miniContext.lineWidth = 2;
   miniContext.strokeRect(left+clamp(x,0,w)*scale,top+clamp(y,0,h)*scale,
                          (clamp(r,0,w)-clamp(x,0,w))*scale,(clamp(b,0,h)-clamp(y,0,h))*scale);
   const [hx,hy] = project(...map.places[0].xyz);
-  miniContext.fillStyle = "#e8d1ff";
+  miniContext.fillStyle = "#ffe4a8";
   miniContext.fillRect(left+hx*scale-2,top+hy*scale-2,4,4);
 }
 
 function paint() {
   scheduled = 0;
   if (!map || !viewportWidth || !camera.zoom) return;
+  stage.classList.toggle("overview-view",camera.zoom < fit()*1.25);
   paintTiles();
   paintMarkers();
   paintMini();
@@ -235,9 +285,12 @@ function paintEffects(now) {
   if (selection?.footprint && camera.zoom > .38) {
     trace(selection.footprint);
     context.closePath();
-    context.strokeStyle = selection.id === map.home ? "#ead7ff" : "#fff3c1";
-    context.lineWidth = 2;
-    context.setLineDash([5,3]);
+    context.strokeStyle = "#25382d9e";
+    context.lineWidth = 3.5;
+    context.stroke();
+    context.strokeStyle = selection.id === map.home ? "#ffd491" : "#fff4d3";
+    context.lineWidth = 1.6;
+    context.setLineDash([4,3]);
     context.stroke();
     context.setLineDash([]);
   }
@@ -289,13 +342,13 @@ function paintEffects(now) {
 }
 
 function heading() {
-  $("compass").querySelector("svg").style.rotate = `-${azimuth}deg`;
+  $("compass").querySelector("svg").style.rotate = `-${compassAngle}deg`;
 }
 
 async function obtainTraffic(look) {
   traffic = [];
   if (!trafficCache.has(look)) {
-    trafficCache.set(look, readJSON(`maps/${look}/traffic.json`).catch(error => {
+    trafficCache.set(look, readJSON(`${map.tileRoot || "maps"}/${look}/traffic.json`).catch(error => {
       trafficCache.delete(look);
       throw error;
     }));
@@ -319,8 +372,8 @@ function updateURL() {
 }
 
 function storyOffset(zoom, visible) {
-  const narrow = matchMedia("(max-width: 680px)").matches;
-  return [visible && !narrow ? 88/zoom : 0, (visible && narrow ? 46 : 10)/zoom];
+  if (narrowScreen.matches) return [0,(visible ? 62 : 15)/zoom];
+  return [Math.min(126,viewportWidth*.13)/zoom,(visible ? 21 : 18)/zoom];
 }
 
 function move(x,y,zoom,animate = true) {
@@ -329,7 +382,7 @@ function move(x,y,zoom,animate = true) {
   const start = performance.now();
   function frame(time) {
     if (token !== moving) return;
-    const raw = !animate || reducedMotion || deterministic ? 1 : Math.min(1,(time-start)/410);
+    const raw = !animate || reducedMotion || deterministic ? 1 : Math.min(1,(time-start)/MOTION.focusTime);
     const t = 1-(1-raw)**3;
     camera = {x:initial.x+(x-initial.x)*t,y:initial.y+(y-initial.y)*t,
               zoom:initial.zoom+(zoom-initial.zoom)*t};
@@ -350,6 +403,7 @@ function setZoom(next,x = viewportWidth/2,y = viewportHeight/2) {
 
 function focusPlace(place, {story=true, fly=true, write=true} = {}) {
   selection = place;
+  togglePlaces(false);
   if (story) {
     $("selected-kind").textContent = place.id === map.home ? "Moosdag · Buurthuis" : place.kind;
     $("selected-title").textContent = place.name;
@@ -365,8 +419,8 @@ function focusPlace(place, {story=true, fly=true, write=true} = {}) {
   $("tour-next").disabled = tour === map.tour.length-1;
   $("tour-count").textContent = `Stop ${tour+1} van ${map.tour.length}`;
   const [x,y] = project(...place.xyz);
-  const zoom = place.id === map.home ? Math.min(1.09,viewportWidth/790+.22)
-    : Math.max(.62,Math.min(1.05,viewportWidth/780));
+  const zoom = place.id === map.home ? Math.min(1.38,viewportWidth/1040+.44)
+    : Math.max(.68,Math.min(1.17,viewportWidth/855));
   const [offsetX,offsetY] = storyOffset(zoom,story);
   move(x-offsetX,y-offsetY,zoom,fly);
   for (const row of $("places").querySelectorAll("button")) {
@@ -392,26 +446,88 @@ function allUden() {
   ++moving;
   tour = -1;
   selection = null;
+  tiltTo();
   $("selected-card").hidden = true;
   const [w,h] = viewInfo().size;
   move(w/2,h/2,fit(),true);
   updateURL();
 }
 
-function changeView() {
-  const centre = unproject(camera.x,camera.y);
-  const index = map.views.indexOf(azimuth);
-  azimuth = map.views[(index+1)%map.views.length];
-  if (selection) {
-    const [x,y] = project(...selection.xyz);
-    const [offsetX,offsetY] = storyOffset(camera.zoom,!$("selected-card").hidden);
-    camera.x = x-offsetX;
-    camera.y = y-offsetY;
-  } else [camera.x,camera.y] = project(...centre);
+function commitView(look) {
+  ++moving;
+  const anchor = selection ? project(...selection.xyz) : null;
+  const nearby = anchor && Math.hypot(anchor[0]-camera.x,anchor[1]-camera.y)*camera.zoom < 185;
+  const elevation = nearby ? selection.xyz[2] : 18;
+  const centre = unproject(camera.x,camera.y,elevation);
+  compassAngle += (look-azimuth+360)%360;
+  azimuth = look;
+  [camera.x,camera.y] = project(...centre,elevation);
   heading();
   obtainTraffic(azimuth);
   updateURL();
-  schedule();
+  if (scheduled) cancelAnimationFrame(scheduled);
+  paint();
+}
+
+function groundTurn(degrees) {
+  return `scaleY(.5) rotate(${degrees}deg) scaleY(2)`;
+}
+
+async function changeView() {
+  if (turning || map.views.length < 2) return;
+  const look = map.views[(map.views.indexOf(azimuth)+1)%map.views.length];
+  if (reducedMotion || deterministic) {
+    commitView(look);
+    return;
+  }
+  turning = true;
+  tiltTo();
+  try {
+    await tile(map.layers[look].levels.length-1,0,0,look).decode();
+  } catch {
+    signal("Deze kijkrichting kon niet worden geladen.");
+    turning = false;
+    return;
+  }
+
+  // Hold the old view over the new tiles for a short turn about the camera centre.
+  turnPreview.width = terrain.width;
+  turnPreview.height = terrain.height;
+  const still = turnPreview.getContext("2d");
+  still.drawImage(terrain,0,0);
+  still.drawImage(overlay,0,0);
+  turnPreview.hidden = false;
+  stage.classList.add("turning");
+  commitView(look);
+  const rotation = MOTION.turnAngle;
+  const timing = {duration:MOTION.turnTime,easing:"cubic-bezier(.27,.72,.24,1)",fill:"both"};
+  const departing = turnPreview.animate([
+    {transform:groundTurn(0),opacity:1},
+    {transform:groundTurn(rotation*.6),opacity:.86,offset:.34},
+    {transform:groundTurn(rotation),opacity:0,offset:.74},
+    {transform:groundTurn(rotation),opacity:0},
+  ],timing);
+  const arriving = mapPlane.animate([
+    {transform:groundTurn(-rotation)},
+    {transform:groundTurn(-rotation*.62),offset:.30},
+    {transform:groundTurn(0)},
+  ],timing);
+  await Promise.allSettled([departing.finished,arriving.finished]);
+  turnPreview.hidden = true;
+  departing.cancel();
+  arriving.cancel();
+  stage.classList.remove("turning");
+  turning = false;
+}
+
+function togglePlaces(show) {
+  $("discovery").hidden = !show;
+  $("toggle-places").setAttribute("aria-expanded",String(show));
+  if (show) {
+    $("selected-card").hidden = true;
+    tour = -1;
+    updateURL();
+  }
 }
 
 function toggleMenu(show) {
@@ -498,7 +614,11 @@ function pointersCentre() {
 }
 
 function holdPointer(event) {
-  if (event.target.closest("button,input,.selected-card,.search-results") || event.button > 0) return;
+  if (turning || event.target.closest("button,input,.selected-card,.search-results") || event.button > 0) return;
+  if (document.body.classList.contains("menu-open")) {
+    toggleMenu(false);
+    return;
+  }
   const box = stage.getBoundingClientRect();
   pointers.set(event.pointerId,{x:event.clientX-box.left,y:event.clientY-box.top});
   stage.setPointerCapture(event.pointerId);
@@ -547,6 +667,7 @@ function controls() {
   bind("zoom-out",()=>setZoom(camera.zoom/1.36));
   bind("mobile-menu",()=>toggleMenu(!document.body.classList.contains("menu-open")));
   bind("mobile-close",()=>toggleMenu(false));
+  bind("toggle-places",()=>togglePlaces($("discovery").hidden));
   bind("night",()=>{
     night = !night;
     $("night").setAttribute("aria-pressed",String(night));
@@ -619,12 +740,15 @@ function controls() {
   stage.addEventListener("wheel",event=>{
     if (event.target.closest(".search-results,.selected-card")) return;
     event.preventDefault();
+    if (turning) return;
     const rect = stage.getBoundingClientRect();
     const delta = event.deltaY*(event.deltaMode ? 22 : 1);
     setZoom(camera.zoom*Math.exp(-delta*.0019),event.clientX-rect.left,event.clientY-rect.top);
   },{passive:false});
   stage.addEventListener("pointerdown",holdPointer);
   stage.addEventListener("pointermove",movePointer);
+  stage.addEventListener("pointermove",followPointer);
+  stage.addEventListener("pointerleave",()=>tiltTo());
   stage.addEventListener("lostpointercapture",releasePointer);
   stage.addEventListener("pointerup",releasePointer);
   stage.addEventListener("pointercancel",releasePointer);
@@ -663,9 +787,10 @@ function restore() {
 }
 
 try {
-  map = await readJSON("map.json");
+  map = await readJSON(release ? `map.json?v=${release}` : "map.json");
   const requested = Number(query.get("view"));
   azimuth = map.views.includes(requested) ? requested : map.views[0];
+  compassAngle = azimuth;
   sizeCanvases();
   makePlaces();
   controls();
