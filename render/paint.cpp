@@ -54,6 +54,9 @@ struct Raster {
         const int y0 = std::max(0, static_cast<int>(std::floor(std::min({a.y,b.y,c.y}))));
         const int y1 = std::min(view.height-1, static_cast<int>(std::ceil(std::max({a.y,b.y,c.y}))));
         const auto [wa, wb, wc, color, kind] = triangle;
+        const bool intersectsEdge = kind > 1 && (
+            std::min({wa.x,wb.x,wc.x}) < 0 || std::max({wa.x,wb.x,wc.x}) > view.worldWidth
+            || std::min({wa.y,wb.y,wc.y}) < 0 || std::max({wa.y,wb.y,wc.y}) > view.worldHeight);
         const float wz1 = wb.z-wa.z, wz2 = wc.z-wa.z;
         const float slope = std::abs(wb.x-wa.x)+std::abs(wc.x-wa.x)
                           - std::abs(wb.y-wa.y)-std::abs(wc.y-wa.y);
@@ -62,6 +65,11 @@ struct Raster {
             float u = (dx*vy-dy*vx)*oneOver, v = (ux*dy-uy*dx)*oneOver;
             for (int x = x0; x <= x1; ++x, u += stepU, v += stepV) {
                 if (u < -.0002f || v < -.0002f || u+v > 1.0002f) continue;
+                if (intersectsEdge) {
+                    const float mx = wa.x + u*(wb.x-wa.x) + v*(wc.x-wa.x);
+                    const float my = wa.y + u*(wb.y-wa.y) + v*(wc.y-wa.y);
+                    if (mx < 0 || mx > view.worldWidth || my < 0 || my > view.worldHeight) continue;
+                }
                 const float z = a.z + u*(b.z-a.z) + v*(c.z-a.z);
                 const auto i = y*view.width + x;
                 if (z <= depth[i]) continue;

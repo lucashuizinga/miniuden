@@ -12,6 +12,7 @@ publish="$(mktemp -d)"
 trap 'rm -rf "$publish"' EXIT
 git -C "$publish" init --quiet -b gh-pages
 git -C "$publish" remote add origin "$remote"
+git -C "$publish" config http.version HTTP/1.1
 git -C "$publish" config --add credential.helper ""
 git -C "$publish" config --add credential.helper '!gh auth git-credential'
 # Resolve the branch through GitHub so network/authentication errors fail the deploy.
@@ -28,6 +29,8 @@ if ! git -C "$publish" diff --cached --quiet; then
   git -C "$publish" push origin HEAD:refs/heads/gh-pages
 fi
 if ! gh api "repos/$repo/pages" --silent 2>/dev/null; then
-  gh api -X POST "repos/$repo/pages" -f 'source[branch]=gh-pages' -f 'source[path]=/' --silent
+  # GitHub can enable Pages automatically when gh-pages first arrives.
+  gh api -X POST "repos/$repo/pages" -f 'source[branch]=gh-pages' -f 'source[path]=/' --silent \
+    || gh api "repos/$repo/pages" --silent
 fi
 gh api "repos/$repo/pages" --jq .html_url
